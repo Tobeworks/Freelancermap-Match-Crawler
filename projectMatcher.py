@@ -3,15 +3,16 @@ import math
 import os
 import random
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import requests
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 from sqlmodel import Session, col, select
 
+from config import PROFILE
 from database import create_db_and_tables, engine
-from models import Match, Project
+from models import Project
 
 load_dotenv()
 
@@ -20,41 +21,6 @@ FREELANCERMAP_PASSWORD = os.getenv("FREELANCERMAP_PASSWORD")
 
 MAX_PAGES = 10
 MIN_SCORE = 40
-
-PROFILE = {
-    "skills": [
-        "Python",
-        "JavaScript",
-        "React",
-        "Vue",
-        "MySQL",
-        "HTML",
-        "CSS",
-        "PHP",
-        "GCP",
-        "AWS",
-        "Cloud",
-        "AI",
-        "Frontend",
-        "Vue.js",
-        "JS",
-    ],
-    "preferred_keywords": [
-        "Webentwicklung",
-        "Backend",
-        "Webdesign",
-        "Frontend",
-        "Fullstack",
-        "API",
-        "Wordpress",
-        "GCP",
-        "AWS",
-        "Cloud",
-        "AI",
-        "OpenAI",
-    ],
-    "excluded_keywords": ["SAP", "Drupal"],
-}
 
 
 class FreelancermapScraper:
@@ -195,12 +161,18 @@ class FreelancermapScraper:
             except (ValueError, TypeError):
                 created_date = created_raw or "N/A"
 
+            skill_names = []
+            for sk in project.get("skills") or []:
+                if isinstance(sk, dict):
+                    skill_names += [sk.get("de"), sk.get("en")]
+            keywords = ", ".join(dict.fromkeys(n for n in skill_names if n)) or "N/A"
+
             return {
                 "title": project.get("title", "N/A"),
                 "link": link,
                 "company": project.get("company", "N/A"),
                 "description": description,
-                "keywords": "N/A",
+                "keywords": keywords,
                 "created_date": created_date,
                 "is_top_project": project.get("topProject") is not None,
                 "is_endcustomer": bool(project.get("endcustomer", False)),
@@ -209,7 +181,7 @@ class FreelancermapScraper:
             print(f"Fehler beim Parsen: {e}")
             return None
 
-    def scrape(self):
+    def scrape(self, matcher, profile, min_score=30):
         if not self.login():
             return
         with Session(engine) as session:
@@ -218,46 +190,35 @@ class FreelancermapScraper:
                 if not projects:
                     break
                 for p in projects:
+                    candidate = Project(**p)
+                    score, debug = matcher.calculate_match_score(candidate, profile)
+                    if score < min_score:
+                        continue
+                    candidate.match_score = score
+                    candidate.match_debug = debug
+
                     existing = session.exec(
-                        select(Project).where(Project.link == p["link"])
+                        select(Project).where(Project.link == candidate.link)
                     ).first()
-                    if not existing:
-                        session.add(Project(**p))
+                    if existing:
+                        existing.title = candidate.title
+                        existing.company = candidate.company
+                        existing.description = candidate.description
+                        existing.keywords = candidate.keywords
+                        existing.created_date = candidate.created_date
+                        existing.is_top_project = candidate.is_top_project
+                        existing.is_endcustomer = candidate.is_endcustomer
+                        existing.match_score = score
+                        existing.match_debug = debug
+                        existing.scrape_date = candidate.scrape_date
+                    else:
+                        session.add(candidate)
                 session.commit()
                 if page < self.max_pages:
                     time.sleep(random.uniform(2, 4))
 
 
 class ProjectMatcher:
-    def find_matches(self, profile, min_score=30):
-        thirty_days_ago = (datetime.now(datetime.UTC) - timedelta(days=30)).strftime(
-            "%Y-%m-%d %H:%M:%S"
-        )
-        with Session(engine) as session:
-            projects = session.exec(
-                select(Project).where(col(Project.created_date) >= thirty_days_ago)
-            ).all()
-
-            for project in projects:
-                score, debug = self.calculate_match_score(project, profile)
-                if score >= min_score:
-                    session.add(
-                        Match(
-                            project_id=project.id,
-                            title=project.title,
-                            link=project.link,
-                            company=project.company,
-                            description=project.description,
-                            keywords=project.keywords,
-                            created_date=project.created_date,
-                            is_top_project=project.is_top_project,
-                            is_endcustomer=project.is_endcustomer,
-                            match_score=score,
-                            match_debug=debug,
-                        )
-                    )
-            session.commit()
-
     def calculate_match_score(self, project: Project, profile):
         score = 0
         debug_info = []
@@ -337,7 +298,7 @@ class ProjectMatcher:
         return score, "\n".join(debug_info)
 
     def get_statistics(self):
-        seven_days_ago = (datetime.now(datetime.UTC) - timedelta(days=7)).strftime(
+        seven_days_ago = (datetime.now(timezone.utc) - timedelta(days=7)).strftime(
             "%Y-%m-%d %H:%M:%S"
         )
         with Session(engine) as session:
@@ -346,16 +307,14 @@ class ProjectMatcher:
 
             row = session.execute(
                 sa_select(
-                    func.avg(col(Match.match_score)).label("avg_score"),
-                    func.count(col(Match.id)).label("total_matches"),
-                    func.max(col(Match.match_date)).label("latest_match"),
+                    func.avg(col(Project.match_score)).label("avg_score"),
+                    func.count(col(Project.id)).label("total_matches"),
+                    func.max(col(Project.scrape_date)).label("latest_match"),
                     func.min(col(Project.created_date)).label("oldest_project"),
                     func.count(func.distinct(col(Project.company))).label(
                         "unique_companies"
                     ),
-                )
-                .join(Project, col(Project.id) == col(Match.project_id))
-                .where(col(Match.match_date) >= seven_days_ago)
+                ).where(col(Project.scrape_date) >= seven_days_ago)
             ).one()
             return dict(row._mapping)
 
@@ -375,12 +334,11 @@ class ProjectMatcher:
                     col(Project.link),
                     col(Project.is_top_project),
                     col(Project.is_endcustomer),
-                    col(Match.match_score),
-                    col(Match.match_debug),
+                    col(Project.match_score),
+                    col(Project.match_debug),
                 )
-                .join(Match, col(Match.project_id) == col(Project.id))
-                .where(col(Match.match_score) >= min_score)
-                .order_by(col(Match.match_score).desc())
+                .where(col(Project.match_score) >= min_score)
+                .order_by(col(Project.match_score).desc())
             ).all()
 
         headers = [
@@ -410,10 +368,9 @@ if __name__ == "__main__":
         password=FREELANCERMAP_PASSWORD,
         max_pages=MAX_PAGES,
     )
-    scraper.scrape()
 
     matcher = ProjectMatcher()
-    matcher.find_matches(PROFILE, min_score=MIN_SCORE)
+    scraper.scrape(matcher, PROFILE, min_score=MIN_SCORE)
     stats = matcher.get_statistics()
 
     print(f"Matches: {stats['total_matches']}")
