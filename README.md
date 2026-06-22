@@ -13,6 +13,7 @@ Scrapt Projekte von [freelancermap.de](https://www.freelancermap.de), matched si
 
 - Scraping der Projektbörse via AJAX-API
 - Matching gegen ein konfigurierbares Skill-Profil mit Score (0–100)
+- **SQLModel ORM** für typsichere Datenbankzugriffe
 - SQLite-Datenbank zur Speicherung aller Projekte und Matches
 - Web-Interface (Flask) mit Matches, Detailansicht und Statistiken
 - Desktop-UI (tkinter) zum Starten des Scrapers ohne Terminal
@@ -20,13 +21,13 @@ Scrapt Projekte von [freelancermap.de](https://www.freelancermap.de), matched si
 
 ## Scoring
 
-| Kategorie | Max. Punkte |
-|---|---|
-| Keyword-Matches (exakt) | 30 |
-| Keyword-Matches (partiell) | 20 |
-| Skills in Beschreibung | 20 |
-| Bevorzugte Keywords in Beschreibung | 10 |
-| Aktualität (exponentieller Verfall, 15 Tage) | 20 |
+| Kategorie                                    | Max. Punkte |
+| -------------------------------------------- | ----------- |
+| Keyword-Matches (exakt)                      | 30          |
+| Keyword-Matches (partiell)                   | 20          |
+| Skills in Beschreibung                       | 20          |
+| Bevorzugte Keywords in Beschreibung          | 10          |
+| Aktualität (exponentieller Verfall, 15 Tage) | 20          |
 
 Projekte mit ausgeschlossenen Keywords erhalten automatisch Score 0.
 
@@ -37,6 +38,7 @@ Projekte mit ausgeschlossenen Keywords erhalten automatisch Score 0.
 ### Voraussetzungen
 
 - Python 3.10+
+- [uv](https://docs.astral.sh/uv/getting-started/) – schneller Python Package Manager
 - Homebrew (macOS) für tkinter: `brew install python-tk@3.XX`
 
 ### Setup
@@ -46,12 +48,8 @@ Projekte mit ausgeschlossenen Keywords erhalten automatisch Score 0.
 git clone ...
 cd freelancermap
 
-# Virtuelle Umgebung erstellen & aktivieren
-python3 -m venv venv
-source venv/bin/activate
-
-# Abhängigkeiten installieren
-pip install -r requirements.txt
+# Abhängigkeiten installieren & virtuelle Umgebung initialisieren
+uv sync
 ```
 
 ### Zugangsdaten
@@ -111,10 +109,12 @@ profile = {
 freelancermap/
 ├── projectMatcher.py   # Scraper + Matching-Logik
 ├── webserver.py        # Flask Web-Interface
-├── ui.py               # tkinter Desktop-UI
+├── models.py           # SQLModel ORM-Definitionen
+├── database.py         # Datenbankverbindung & Initialisierung
 ├── templates/          # HTML-Templates (Tailwind)
 ├── docs/               # Screenshots
-├── requirements.txt
+├── pyproject.toml      # Abhängigkeiten (uv)
+├── uv.lock             # Lock-File für reproduzierbare Installs
 └── .env                # Zugangsdaten (nicht im Git)
 ```
 
