@@ -10,6 +10,7 @@ pyvenv.cfg
 # Credentials & Config
 .env
 ui_config.json
+config.py
 
 # Datenbank
 *.db

@@ -61,6 +61,15 @@ FREELANCERMAP_USERNAME=deine@email.de
 FREELANCERMAP_PASSWORD=deinPasswort
 ```
 
+### Skill-Profil
+
+`config.py` ist git-ignored (persönliches Profil, soll nicht gepusht/gepullt werden).
+Einmalig aus dem Template anlegen und anpassen:
+
+```bash
+cp config.example.py config.py
+```
+
 ---
 
 ## Verwendung
@@ -91,10 +100,10 @@ python3 -m sqlite_web freelancermap.db
 
 ## Konfiguration
 
-Das Skill-Profil wird in `projectMatcher.py` oder über die Desktop-UI gepflegt:
+Das Skill-Profil wird in `config.py` gepflegt (siehe [Skill-Profil](#skill-profil)):
 
 ```python
-profile = {
+PROFILE = {
     'skills': ['Python', 'JavaScript', 'React', 'Vue', 'AWS', ...],
     'preferred_keywords': ['Backend', 'Frontend', 'Fullstack', ...],
     'excluded_keywords': ['SAP', 'Drupal'],
