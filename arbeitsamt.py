@@ -93,6 +93,7 @@ class ArbeitsamtScraper:
                 "created_date": created_date,
                 "is_top_project": False,
                 "is_endcustomer": False,
+                "source": "arbeitsamt",
             }
         except Exception as e:
             print(f"Fehler beim Parsen (Arbeitsamt): {e}")

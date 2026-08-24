@@ -48,6 +48,25 @@
     </div>
 
     <div class="bg-white rounded-3xl shadow-sm p-6">
+        <h2 class="text-base font-bold text-gray-900 mb-4">Treffer pro Quelle</h2>
+        {% set source_total = by_source | sum(attribute='count') %}
+        <div class="space-y-3">
+            {% for entry in by_source %}
+            {% set pct = ((entry['count'] / source_total * 100) if source_total > 0 else 0)|round|int %}
+            <div>
+                <div class="flex justify-between text-sm mb-1">
+                    <span class="text-gray-500">{{ {'freelancermap': 'freelancermap', 'arbeitsamt': 'Arbeitsamt'}.get(entry['source'], entry['source']) }}</span>
+                    <span class="font-semibold text-gray-900">{{ entry['count'] }}</span>
+                </div>
+                <div class="w-full bg-gray-100 rounded-full h-2">
+                    <div class="h-2 rounded-full" style="width:{{ pct }}%; background:#21cda4;"></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="bg-white rounded-3xl shadow-sm p-6">
         <h2 class="text-base font-bold text-gray-900 mb-4">Top 10 Unternehmen</h2>
         <div>
             {% for company in top_companies %}

@@ -173,6 +173,7 @@ class FreelancermapScraper:
                 "created_date": created_date,
                 "is_top_project": project.get("topProject") is not None,
                 "is_endcustomer": bool(project.get("endcustomer", False)),
+                "source": "freelancermap",
             }
         except Exception as e:
             print(f"Fehler beim Parsen: {e}")
@@ -218,6 +219,7 @@ def save_matches(session, matcher, profile, candidates, min_score):
             existing.match_score = score
             existing.match_debug = debug
             existing.scrape_date = candidate.scrape_date
+            existing.source = candidate.source
         else:
             session.add(candidate)
     session.commit()

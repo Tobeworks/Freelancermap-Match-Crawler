@@ -21,3 +21,4 @@ class Project(SQLModel, table=True):
     match_score: float = 0.0
     match_debug: Optional[str] = None
     scrape_date: str = Field(default_factory=_now)
+    source: Optional[str] = None  # "freelancermap" | "arbeitsamt"

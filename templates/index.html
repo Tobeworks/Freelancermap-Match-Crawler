@@ -2,10 +2,23 @@
 {% block title %}Matches – Freelancermap{% endblock %}
 
 {% block content %}
-<div class="flex items-center justify-between mb-6">
+<div class="flex items-center justify-between mb-6 flex-wrap gap-3">
     <h1 class="text-3xl font-bold text-gray-900">
         {{ total_matches }} Matches
     </h1>
+    <form method="get" class="flex items-center gap-2">
+        <select name="source" onchange="this.form.submit()"
+                class="text-sm rounded-full border border-gray-300 px-3 py-2 bg-white">
+            <option value="" {% if not source %}selected{% endif %}>Alle Quellen</option>
+            <option value="freelancermap" {% if source == 'freelancermap' %}selected{% endif %}>freelancermap</option>
+            <option value="arbeitsamt" {% if source == 'arbeitsamt' %}selected{% endif %}>Arbeitsamt</option>
+        </select>
+        <select name="sort" onchange="this.form.submit()"
+                class="text-sm rounded-full border border-gray-300 px-3 py-2 bg-white">
+            <option value="score" {% if sort == 'score' %}selected{% endif %}>Nach Score</option>
+            <option value="date" {% if sort == 'date' %}selected{% endif %}>Nach Datum</option>
+        </select>
+    </form>
 </div>
 
 <div class="space-y-3">
@@ -34,6 +47,9 @@
                 {% if match['is_endcustomer'] %}
                     <span class="px-3 py-1 rounded-full text-xs font-semibold border" style="color:#7c3aed;border-color:#7c3aed;">Endkundenprojekt</span>
                 {% endif %}
+                <span class="px-3 py-1 rounded-full text-xs font-semibold border border-gray-300 text-gray-600">
+                    {{ {'freelancermap': 'freelancermap', 'arbeitsamt': 'Arbeitsamt'}.get(match['source'], 'Unbekannt') }}
+                </span>
                 <span class="px-3 py-1 rounded-full text-xs font-semibold border border-gray-300 text-gray-600">Score: {{ score|round(1) }}</span>
             </div>
 
@@ -55,14 +71,14 @@
 {% if total_pages > 1 %}
 <div class="flex items-center justify-center gap-3 mt-10">
     {% if page > 1 %}
-        <a href="/?page={{ page - 1 }}"
+        <a href="/?page={{ page - 1 }}&source={{ source }}&sort={{ sort }}"
            class="px-5 py-2 text-sm font-medium text-gray-700 bg-white rounded-full shadow-sm hover:shadow-md transition-shadow">
             &larr; Zurück
         </a>
     {% endif %}
     <span class="text-sm text-gray-600 bg-white px-4 py-2 rounded-full shadow-sm">Seite {{ page }} von {{ total_pages }}</span>
     {% if page < total_pages %}
-        <a href="/?page={{ page + 1 }}"
+        <a href="/?page={{ page + 1 }}&source={{ source }}&sort={{ sort }}"
            class="px-5 py-2 text-sm font-semibold text-white rounded-full shadow-sm hover:opacity-90 transition-opacity"
            style="background:#21cda4;">
             Weiter &rarr;

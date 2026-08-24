@@ -24,21 +24,33 @@ def inject_version():
     return {"version": __version__}
 
 
+SORT_COLUMNS = {
+    "score": col(Project.match_score),
+    "date": col(Project.created_date),
+}
+
+
 @app.route("/")
 def index():
     page = request.args.get("page", 1, type=int)
+    source = request.args.get("source", "")
+    sort = request.args.get("sort", "score")
     per_page = 20
     offset = (page - 1) * per_page
 
     with Session(engine) as session:
-        total_matches = session.exec(select(func.count(col(Project.id)))).one()
+        query = select(Project)
+        count_query = select(func.count(col(Project.id)))
+        if source:
+            query = query.where(col(Project.source) == source)
+            count_query = count_query.where(col(Project.source) == source)
+
+        total_matches = session.exec(count_query).one()
         total_pages = (total_matches + per_page - 1) // per_page
 
+        order_column = SORT_COLUMNS.get(sort, SORT_COLUMNS["score"])
         rows = session.exec(
-            select(Project)
-            .order_by(col(Project.match_score).desc())
-            .offset(offset)
-            .limit(per_page)
+            query.order_by(order_column.desc()).offset(offset).limit(per_page)
         ).all()
 
     matches = [m.model_dump() for m in rows]
@@ -48,6 +60,8 @@ def index():
         page=page,
         total_pages=total_pages,
         total_matches=total_matches,
+        source=source,
+        sort=sort,
     )
 
 
@@ -112,10 +126,21 @@ def statistics():
             for r in top_rows
         ]
 
+        source_rows = session.execute(
+            sa_select(
+                col(Project.source),
+                func.count(col(Project.id)).label("count"),
+            ).group_by(col(Project.source))
+        ).all()
+        by_source = [
+            {"source": r[0] or "Unbekannt", "count": r[1]} for r in source_rows
+        ]
+
     return render_template(
         "statistics.html",
         stats=stats,
         score_distribution=score_distribution,
+        by_source=by_source,
         top_companies=top_companies,
     )
 

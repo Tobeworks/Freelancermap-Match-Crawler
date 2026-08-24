@@ -1,4 +1,4 @@
-# Freelancer Matches `v2.1.0`
+# Freelancer Matches `v2.1.1`
 
 Scrapes projects from [freelancermap.de](https://www.freelancermap.de) and self-employment listings from the German Federal Employment Agency (Bundesagentur für Arbeit), matches them against your skill profile, and shows the results in a web interface.
 
@@ -14,8 +14,8 @@ Scrapes projects from [freelancermap.de](https://www.freelancermap.de) and self-
 - Two sources: freelancermap.de (AJAX API) and Bundesagentur für Arbeit Jobsuche (self-employment), each can be toggled independently
 - Matching against a configurable skill profile with a score (0–100)
 - **SQLModel ORM** for type-safe database access
-- SQLite database storing all projects and matches
-- Web interface (Flask) with matches, detail view, and statistics
+- SQLite database storing all projects and matches, tagged by source
+- Web interface (Flask) with matches, detail view, and statistics — filterable and sortable by source, sortable by score or date
 - CSV export of matches
 
 ## Scoring
@@ -88,6 +88,8 @@ Runs inside the venv created by `uv sync` — no manual activation needed. Crede
 uv run python webserver.py
 # → http://localhost:5050
 ```
+
+Filter and sort the matches list via query params or the dropdowns on the page: `?source=freelancermap|arbeitsamt` to filter by source, `?sort=score|date` to sort (default: score). `/statistics` also breaks matches down by source.
 
 ### Database browser
 
