@@ -4,8 +4,8 @@ Scrapes projects from [freelancermap.de](https://www.freelancermap.de) and self-
 
 ## Screenshots
 
-![Matches](docs/screenshot-matches.png)
-![Statistics](docs/screenshot-statistics.png)
+![Matches](docs/screenshot-matches.webp)
+![Statistics](docs/screenshot-statistics.webp)
 
 ---
 
