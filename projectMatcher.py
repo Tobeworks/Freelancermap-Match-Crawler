@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 from sqlmodel import Session, col, select
 
-from config import PROFILE
+from config import MAX_PAGES, MIN_SCORE, PROFILE, SOURCES
 from database import create_db_and_tables, engine
 from models import Project
 
@@ -18,9 +18,6 @@ load_dotenv()
 
 FREELANCERMAP_USERNAME = os.getenv("FREELANCERMAP_USERNAME")
 FREELANCERMAP_PASSWORD = os.getenv("FREELANCERMAP_PASSWORD")
-
-MAX_PAGES = 10
-MIN_SCORE = 30
 
 
 class FreelancermapScraper:
@@ -189,33 +186,41 @@ class FreelancermapScraper:
                 projects = self.get_page(page)
                 if not projects:
                     break
-                for p in projects:
-                    candidate = Project(**p)
-                    score, debug = matcher.calculate_match_score(candidate, profile)
-                    if score < min_score:
-                        continue
-                    candidate.match_score = score
-                    candidate.match_debug = debug
-
-                    existing = session.exec(
-                        select(Project).where(Project.link == candidate.link)
-                    ).first()
-                    if existing:
-                        existing.title = candidate.title
-                        existing.company = candidate.company
-                        existing.description = candidate.description
-                        existing.keywords = candidate.keywords
-                        existing.created_date = candidate.created_date
-                        existing.is_top_project = candidate.is_top_project
-                        existing.is_endcustomer = candidate.is_endcustomer
-                        existing.match_score = score
-                        existing.match_debug = debug
-                        existing.scrape_date = candidate.scrape_date
-                    else:
-                        session.add(candidate)
-                session.commit()
+                save_matches(session, matcher, profile, projects, min_score)
                 if page < self.max_pages:
                     time.sleep(random.uniform(2, 4))
+
+
+def save_matches(session, matcher, profile, candidates, min_score):
+    """Score, dedupe (by link) and persist a batch of raw project dicts.
+
+    Shared by every scraper source so the DB-write logic lives in one place.
+    """
+    for p in candidates:
+        candidate = Project(**p)
+        score, debug = matcher.calculate_match_score(candidate, profile)
+        if score < min_score:
+            continue
+        candidate.match_score = score
+        candidate.match_debug = debug
+
+        existing = session.exec(
+            select(Project).where(Project.link == candidate.link)
+        ).first()
+        if existing:
+            existing.title = candidate.title
+            existing.company = candidate.company
+            existing.description = candidate.description
+            existing.keywords = candidate.keywords
+            existing.created_date = candidate.created_date
+            existing.is_top_project = candidate.is_top_project
+            existing.is_endcustomer = candidate.is_endcustomer
+            existing.match_score = score
+            existing.match_debug = debug
+            existing.scrape_date = candidate.scrape_date
+        else:
+            session.add(candidate)
+    session.commit()
 
 
 class ProjectMatcher:
@@ -363,14 +368,27 @@ class ProjectMatcher:
 if __name__ == "__main__":
     create_db_and_tables()
 
-    scraper = FreelancermapScraper(
-        username=FREELANCERMAP_USERNAME,
-        password=FREELANCERMAP_PASSWORD,
-        max_pages=MAX_PAGES,
-    )
-
     matcher = ProjectMatcher()
-    scraper.scrape(matcher, PROFILE, min_score=MIN_SCORE)
+
+    if "freelancermap" in SOURCES:
+        try:
+            scraper = FreelancermapScraper(
+                username=FREELANCERMAP_USERNAME,
+                password=FREELANCERMAP_PASSWORD,
+                max_pages=MAX_PAGES,
+            )
+            scraper.scrape(matcher, PROFILE, min_score=MIN_SCORE)
+        except Exception as e:
+            print(f"freelancermap-Quelle abgebrochen: {e}")
+
+    if "arbeitsamt" in SOURCES:
+        try:
+            from arbeitsamt import ArbeitsamtScraper
+
+            ArbeitsamtScraper().scrape(matcher, PROFILE, min_score=MIN_SCORE)
+        except Exception as e:
+            print(f"arbeitsamt-Quelle abgebrochen: {e}")
+
     stats = matcher.get_statistics()
 
     print(f"Matches: {stats['total_matches']}")

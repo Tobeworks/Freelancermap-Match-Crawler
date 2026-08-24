@@ -1,6 +1,6 @@
 [project]
-name = "freelancermap-match-crawler"
-version = "2.0.0"
+name = "freelancer-matches"
+version = "2.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"

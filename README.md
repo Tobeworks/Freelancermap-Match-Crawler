@@ -1,70 +1,70 @@
-# Freelancermap Match Crawler `v2.0.0`
+# Freelancer Matches `v2.1.0`
 
-Scrapt Projekte von [freelancermap.de](https://www.freelancermap.de), matched sie gegen dein Skill-Profil und zeigt die Ergebnisse in einem Web-Interface an.
+Scrapes projects from [freelancermap.de](https://www.freelancermap.de) and self-employment listings from the German Federal Employment Agency (Bundesagentur für Arbeit), matches them against your skill profile, and shows the results in a web interface.
 
 ## Screenshots
 
 ![Matches](docs/screenshot-matches.png)
-![Statistiken](docs/screenshot-statistics.png)
+![Statistics](docs/screenshot-statistics.png)
 
 ---
 
 ## Features
 
-- Scraping der Projektbörse via AJAX-API
-- Matching gegen ein konfigurierbares Skill-Profil mit Score (0–100)
-- **SQLModel ORM** für typsichere Datenbankzugriffe
-- SQLite-Datenbank zur Speicherung aller Projekte und Matches
-- Web-Interface (Flask) mit Matches, Detailansicht und Statistiken
-- Desktop-UI (tkinter) zum Starten des Scrapers ohne Terminal
-- CSV-Export der Matches
+- Two sources: freelancermap.de (AJAX API) and Bundesagentur für Arbeit Jobsuche (self-employment), each can be toggled independently
+- Matching against a configurable skill profile with a score (0–100)
+- **SQLModel ORM** for type-safe database access
+- SQLite database storing all projects and matches
+- Web interface (Flask) with matches, detail view, and statistics
+- CSV export of matches
 
 ## Scoring
 
-| Kategorie                                    | Max. Punkte |
-| -------------------------------------------- | ----------- |
-| Keyword-Matches (exakt)                      | 30          |
-| Keyword-Matches (partiell)                   | 20          |
-| Skills in Beschreibung                       | 20          |
-| Bevorzugte Keywords in Beschreibung          | 10          |
-| Aktualität (exponentieller Verfall, 15 Tage) | 20          |
+| Category                                      | Max. points |
+| ---------------------------------------------- | ----------- |
+| Keyword matches (exact)                        | 30          |
+| Keyword matches (partial)                      | 20          |
+| Skills in description                          | 20          |
+| Preferred keywords in description              | 10          |
+| Recency (exponential decay, 15 days)           | 20          |
 
-Projekte mit ausgeschlossenen Keywords erhalten automatisch Score 0.
+Projects containing excluded keywords automatically get a score of 0.
+
+> Arbeitsamt hits have no structured keywords, only a description — the keyword score doesn't apply to them (max. 50 instead of 100 points possible).
 
 ---
 
 ## Installation
 
-### Voraussetzungen
+### Requirements
 
-- Python 3.10+
-- [uv](https://docs.astral.sh/uv/getting-started/) – schneller Python Package Manager
-- Homebrew (macOS) für tkinter: `brew install python-tk@3.XX`
+- Python 3.13+
+- [uv](https://docs.astral.sh/uv/getting-started/) – fast Python package manager
 
 ### Setup
 
 ```bash
-# Repository klonen
+# Clone the repository
 git clone ...
 cd freelancermap
 
-# Abhängigkeiten installieren & virtuelle Umgebung initialisieren
+# Install dependencies & initialize the virtual environment
 uv sync
 ```
 
-### Zugangsdaten
+### Credentials
 
-`.env` Datei im Projektordner anlegen:
+Create a `.env` file in the project folder (only needed for the freelancermap source; the Arbeitsamt API needs no login):
 
 ```env
-FREELANCERMAP_USERNAME=deine@email.de
-FREELANCERMAP_PASSWORD=deinPasswort
+FREELANCERMAP_USERNAME=your@email.com
+FREELANCERMAP_PASSWORD=yourPassword
 ```
 
-### Skill-Profil
+### Configuration
 
-`config.py` ist git-ignored (persönliches Profil, soll nicht gepusht/gepullt werden).
-Einmalig aus dem Template anlegen und anpassen:
+`config.py` is git-ignored (personal profile, not meant to be pushed/pulled).
+Create it from the template once and adjust it:
 
 ```bash
 cp config.example.py config.py
@@ -72,63 +72,76 @@ cp config.example.py config.py
 
 ---
 
-## Verwendung
+## Usage
 
-### Scraper (Terminal)
+### Scraper (terminal)
 
 ```bash
-python3 projectMatcher.py
+uv run python projectMatcher.py
 ```
 
-Zugangsdaten und Einstellungen können direkt im Tab **Konfiguration** eingetragen werden.
+Runs inside the venv created by `uv sync` — no manual activation needed. Credentials come from `.env`, all other settings from `config.py`.
 
-### Web-Interface
+### Web interface
 
 ```bash
-python3 webserver.py
-# → http://localhost:5000
+uv run python webserver.py
+# → http://localhost:5050
 ```
 
-### Datenbank-Browser
+### Database browser
 
 ```bash
-python3 -m sqlite_web freelancermap.db
+uv run python -m sqlite_web freelancermap.db
 # → http://localhost:8080
 ```
 
 ---
 
-## Konfiguration
-
-Das Skill-Profil wird in `config.py` gepflegt (siehe [Skill-Profil](#skill-profil)):
+## Configuration (`config.py`)
 
 ```python
+# Which sources to scrape: "freelancermap", "arbeitsamt"
+SOURCES = ["freelancermap", "arbeitsamt"]
+
+MAX_PAGES = 10  # freelancermap: how many result pages per run
+MIN_SCORE = 30  # matches below this score are discarded, not saved
+
 PROFILE = {
-    'skills': ['Python', 'JavaScript', 'React', 'Vue', 'AWS', ...],
-    'preferred_keywords': ['Backend', 'Frontend', 'Fullstack', ...],
-    'excluded_keywords': ['SAP', 'Drupal'],
+    "skills": ["Python", "JavaScript", "React", "Vue", "AWS", ...],
+    "preferred_keywords": ["Backend", "Frontend", "Fullstack", ...],
+    "excluded_keywords": ["SAP", "Drupal"],
 }
 ```
 
+- **`SOURCES`**: remove a source to skip it on the next run (e.g. just `["freelancermap"]` if the Arbeitsamt yield is too thin).
+- **`MAX_PAGES`** only applies to freelancermap; the Arbeitsamt source queries once per profile skill.
+- **`MIN_SCORE`** applies to both sources and to the CSV export.
+- **`PROFILE`** drives the matching: `skills` = your competencies, `preferred_keywords` = bonus points, `excluded_keywords` = hard exclusion (score 0).
+
 ---
 
-## Projektstruktur
+## Project structure
 
 ```
 freelancermap/
-├── projectMatcher.py   # Scraper + Matching-Logik
-├── webserver.py        # Flask Web-Interface
-├── models.py           # SQLModel ORM-Definitionen
-├── database.py         # Datenbankverbindung & Initialisierung
-├── templates/          # HTML-Templates (Tailwind)
-├── docs/               # Screenshots
-├── pyproject.toml      # Abhängigkeiten (uv)
-├── uv.lock             # Lock-File für reproduzierbare Installs
-└── .env                # Zugangsdaten (nicht im Git)
+├── projectMatcher.py   # freelancermap scraper, matching logic, entry point (main)
+├── arbeitsamt.py         # Arbeitsamt Jobsuche scraper (source "arbeitsamt")
+├── webserver.py            # Flask web interface
+├── models.py                 # SQLModel ORM definitions
+├── database.py                # Database connection & initialization
+├── version.py                  # Reads the version from pyproject.toml
+├── templates/                    # HTML templates (Tailwind)
+├── docs/                            # Screenshots
+├── config.example.py                 # Profile template (in git)
+├── config.py                            # your profile (git-ignored, see above)
+├── pyproject.toml                          # Dependencies (uv)
+├── uv.lock                                    # Lock file for reproducible installs
+└── .env                                          # Credentials (not in git)
 ```
 
 ---
 
-## Lizenz
+## License
 
 MIT
